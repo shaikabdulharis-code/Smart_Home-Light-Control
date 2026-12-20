@@ -1,0 +1,65 @@
+{
+  "version": 1,
+  "author": "Shaik Abdul Haris",
+  "editor": "wokwi",
+  "parts": [
+    {
+      "type": "board-esp32-devkit-c-v4",
+      "id": "esp",
+      "top": 0,
+      "left": 0,
+      "attrs": {}
+    },
+    {
+      "type": "wokwi-led",
+      "id": "led1",
+      "top": -40,
+      "left": -135,
+      "attrs": { "color": "yellow", "label": "Living Room" }
+    },
+    {
+      "type": "wokwi-resistor",
+      "id": "r1",
+      "top": 24,
+      "left": -155,
+      "rotate": 90,
+      "attrs": { "value": "220" }
+    },
+    {
+      "type": "wokwi-led",
+      "id": "led2",
+      "top": 60,
+      "left": -135,
+      "attrs": { "color": "green", "label": "Bedroom" }
+    },
+    {
+      "type": "wokwi-resistor",
+      "id": "r2",
+      "top": 124,
+      "left": -155,
+      "rotate": 90,
+      "attrs": { "value": "220" }
+    },
+    {
+      "type": "wokwi-photoresistor-sensor",
+      "id": "ldr1",
+      "top": 10,
+      "left": 180,
+      "attrs": {}
+    }
+  ],
+  "connections": [
+    [ "esp:26", "r1:1", "orange", [ "h-28", "v-50" ] ],
+    [ "r1:2", "led1:A", "orange", [ "v-10" ] ],
+    [ "led1:C", "esp:GND.1", "black", [ "v145", "h90" ] ],
+
+    [ "esp:27", "r2:1", "green", [ "h-42", "v30" ] ],
+    [ "r2:2", "led2:A", "green", [ "v-10" ] ],
+    [ "led2:C", "esp:GND.1", "black", [ "v45", "h90" ] ],
+
+    [ "ldr1:VCC", "esp:3V3", "red", [ "h-25", "v-55", "h-175" ] ],
+    [ "ldr1:GND", "esp:GND.2", "black", [ "h-35", "v110", "h-45" ] ],
+    [ "ldr1:AO", "esp:34", "blue", [ "h-45", "v20", "h-160" ] ]
+  ],
+  "dependencies": {}
+}

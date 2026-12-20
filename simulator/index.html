@@ -1,0 +1,462 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Smart Home Light Control — Interactive Simulator</title>
+<style>
+  :root {
+    --bg: #0f172a;
+    --card: #1e293b;
+    --card-border: #334155;
+    --text: #f1f5f9;
+    --muted: #94a3b8;
+    --accent: #38bdf8;
+    --on: #22c55e;
+    --on-glow: rgba(34, 197, 94, 0.25);
+    --amber: #f59e0b;
+    --danger: #ef4444;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    background: radial-gradient(circle at top, #172554 0%, var(--bg) 55%);
+    color: var(--text);
+    min-height: 100vh;
+    padding: 20px 14px 40px;
+  }
+  .container { max-width: 820px; margin: 0 auto; }
+  header {
+    display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center;
+    gap: 12px; margin-bottom: 18px; padding-bottom: 14px; border-bottom: 1px solid var(--card-border);
+  }
+  .title h1 { font-size: 1.45rem; font-weight: 700; letter-spacing: -0.02em; }
+  .title p { font-size: 0.85rem; color: var(--muted); margin-top: 2px; }
+  .status-pill {
+    display: inline-flex; align-items: center; gap: 7px;
+    background: rgba(56, 189, 248, 0.14); color: #7dd3fc;
+    border: 1px solid rgba(56, 189, 248, 0.35);
+    padding: 6px 12px; border-radius: 999px; font-size: 0.8rem; font-weight: 600;
+  }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); }
+  .sim-banner {
+    background: rgba(245, 158, 11, 0.12);
+    border: 1px solid rgba(245, 158, 11, 0.4);
+    border-radius: 14px; padding: 14px 16px; margin-bottom: 16px;
+  }
+  .sim-banner h2 { font-size: 0.92rem; color: #fcd34d; margin-bottom: 6px; }
+  .sim-banner p { font-size: 0.8rem; color: #e2e8f0; margin-bottom: 10px; }
+  .sim-slider-row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+  .sim-slider-row input[type=range] { flex: 1; min-width: 180px; accent-color: var(--amber); }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 14px; }
+  .card {
+    background: var(--card); border: 1px solid var(--card-border);
+    border-radius: 16px; padding: 18px; box-shadow: 0 10px 25px rgba(0,0,0,0.25);
+  }
+  .card.lit { border-color: rgba(34, 197, 94, 0.6); box-shadow: 0 0 24px var(--on-glow); }
+  .card-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; }
+  .room-name { font-size: 1.05rem; font-weight: 600; }
+  .pin-tag { font-size: 0.72rem; color: var(--muted); background: #0f172a; padding: 3px 8px; border-radius: 6px; }
+  .bulb {
+    width: 44px; height: 44px; border-radius: 50%;
+    background: #334155; display: flex; align-items: center; justify-content: center;
+    font-size: 1.3rem; transition: all 0.25s ease;
+  }
+  .btn {
+    border: none; border-radius: 10px; padding: 11px 14px;
+    font-size: 0.9rem; font-weight: 600; cursor: pointer;
+    transition: transform 0.1s ease, background 0.2s ease;
+    color: #fff; background: #475569;
+  }
+  .btn:active { transform: scale(0.98); }
+  .btn-block { width: 100%; }
+  .btn-on { background: var(--on); color: #052e16; }
+  .btn-accent { background: var(--accent); color: #082f49; }
+  .btn-amber { background: var(--amber); color: #451a03; }
+  .btn-danger { background: var(--danger); color: #fff; }
+  .btn-sm { padding: 7px 11px; font-size: 0.8rem; border-radius: 8px; }
+  .control-row { margin-top: 12px; }
+  .control-row label {
+    display: flex; justify-content: space-between; font-size: 0.82rem; color: var(--muted); margin-bottom: 6px;
+  }
+  input[type=range] { width: 100%; accent-color: var(--accent); cursor: pointer; }
+  .timer-row { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 10px; }
+  .timer-badge { font-size: 0.78rem; color: #fde047; margin-top: 8px; min-height: 16px; }
+  .full { margin-top: 14px; }
+  .meter {
+    height: 12px; background: #0f172a; border-radius: 999px; overflow: hidden; margin: 10px 0 8px;
+    border: 1px solid var(--card-border);
+  }
+  .meter-fill { height: 100%; background: linear-gradient(90deg, #1d4ed8, #38bdf8, #fde047); transition: width 0.25s ease; }
+  .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 10px; }
+  .stat { background: #0f172a; border: 1px solid #263449; border-radius: 10px; padding: 10px; text-align: center; }
+  .stat .v { font-size: 1.05rem; font-weight: 700; color: var(--accent); }
+  .stat .k { font-size: 0.72rem; color: var(--muted); margin-top: 2px; }
+  .actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
+  .config-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 10px; }
+  .input-box label { display: block; font-size: 0.78rem; color: var(--muted); margin-bottom: 4px; }
+  .input-box input[type=number] {
+    width: 100%; background: #0f172a; border: 1px solid var(--card-border);
+    color: var(--text); border-radius: 8px; padding: 8px; font-size: 0.9rem;
+  }
+  .check-row { display: flex; align-items: center; gap: 8px; margin-top: 10px; font-size: 0.85rem; color: var(--muted); }
+  .log-list { list-style: none; max-height: 190px; overflow-y: auto; margin-top: 8px; }
+  .log-list li {
+    font-size: 0.82rem; padding: 7px 10px; border-bottom: 1px solid #263449;
+    display: flex; gap: 10px; color: #cbd5e1;
+  }
+  .log-list li:last-child { border-bottom: none; }
+  .log-time { color: var(--accent); font-family: monospace; min-width: 48px; }
+  .api-box {
+    background: #0f172a; border: 1px solid #263449; border-radius: 10px; padding: 12px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.76rem;
+    color: #93c5fd; overflow-x: auto; margin-top: 8px; white-space: pre-wrap;
+  }
+  footer { text-align: center; color: var(--muted); font-size: 0.78rem; margin-top: 20px; }
+</style>
+</head>
+<body>
+<div class="container">
+  <header>
+    <div class="title">
+      <h1>Smart Home Light Control</h1>
+      <p>Interactive Browser Simulator &bull; Mirrors ESP32 Firmware Logic &amp; REST API</p>
+    </div>
+    <div class="status-pill"><span class="dot"></span><span>Virtual ESP32 Ready</span></div>
+  </header>
+
+  <section class="sim-banner">
+    <h2>Simulated LDR Photoresistor Input (GPIO 34)</h2>
+    <p>Drag the slider to simulate room brightness. With Wokwi polarity enabled (default), higher ADC values represent darkness and lower values represent bright sunlight.</p>
+    <div class="sim-slider-row">
+      <button class="btn btn-sm" onclick="setLdrPreset(400)">Bright Day</button>
+      <input type="range" id="simLdr" min="0" max="4095" value="1800" oninput="onSimLdrChange(this.value)">
+      <button class="btn btn-sm" onclick="setLdrPreset(3400)">Night / Dark</button>
+      <span class="pin-tag" id="simLdrVal">ADC: 1800</span>
+    </div>
+  </section>
+
+  <div class="grid" id="lightsGrid"></div>
+
+  <div class="card full">
+    <div class="card-head" style="margin-bottom:8px;">
+      <div>
+        <div class="room-name">Master Controls &amp; AUTO Mode (LDR)</div>
+        <div style="font-size:0.8rem;color:var(--muted);" id="autoDesc">Manual control active</div>
+      </div>
+      <span class="pin-tag">LDR GPIO 34</span>
+    </div>
+    <div class="meter"><div class="meter-fill" id="ldrFill" style="width:0%"></div></div>
+    <div class="stats">
+      <div class="stat"><div class="v" id="ldrRaw">0</div><div class="k">ADC Raw (0-4095)</div></div>
+      <div class="stat"><div class="v" id="ldrPct">0%</div><div class="k">Ambient Brightness</div></div>
+      <div class="stat"><div class="v" id="envState">--</div><div class="k">Room Status</div></div>
+    </div>
+    <div class="actions">
+      <button class="btn" id="autoBtn" onclick="toggleAuto()">Auto (LDR): OFF</button>
+      <button class="btn btn-on" onclick="setAll(true)">All ON</button>
+      <button class="btn btn-danger" onclick="setAll(false)">All OFF</button>
+    </div>
+  </div>
+
+  <div class="card full">
+    <div class="room-name">AUTO Mode Settings (with Hysteresis)</div>
+    <div class="config-grid">
+      <div class="input-box">
+        <label for="thrInput">Dark Threshold (0-4095)</label>
+        <input type="number" id="thrInput" min="0" max="4095" step="50" value="2000">
+      </div>
+      <div class="input-box">
+        <label for="hysInput">Hysteresis Band (0-1000)</label>
+        <input type="number" id="hysInput" min="0" max="1000" step="25" value="200">
+      </div>
+    </div>
+    <div class="check-row">
+      <input type="checkbox" id="invInput" checked>
+      <label for="invInput">Invert LDR logic (matches Wokwi photoresistor: higher ADC = darker)</label>
+    </div>
+    <div class="actions">
+      <button class="btn btn-accent btn-sm" onclick="saveConfig()">Save Settings</button>
+    </div>
+  </div>
+
+  <div class="card full">
+    <div class="card-head" style="margin-bottom:4px;">
+      <div class="room-name">Activity Log</div>
+      <span class="pin-tag" id="uptimeTag">Uptime: 0s</span>
+    </div>
+    <ul class="log-list" id="logList"></ul>
+  </div>
+
+  <div class="card full">
+    <div class="room-name">Live REST API Payload (<code>GET /api/status</code>)</div>
+    <div class="api-box" id="apiPreview">{}</div>
+  </div>
+
+  <footer>Codtech IT Solutions &bull; IoT Internship Task 1 &bull; Smart Home Light Control</footer>
+</div>
+
+<script>
+const startTime = Date.now();
+const state = {
+  relayMode: false,
+  autoMode: false,
+  autoLightsOn: false,
+  ldrRaw: 1800,
+  darkThreshold: 2000,
+  hysteresis: 200,
+  ldrInvert: true,
+  lights: [
+    { id: 1, name: "Living Room", pin: 26, on: false, brightness: 100, timerEndMs: 0 },
+    { id: 2, name: "Bedroom",     pin: 27, on: false, brightness: 100, timerEndMs: 0 }
+  ],
+  logs: [],
+  logId: 0
+};
+
+function uptimeSec() {
+  return Math.floor((Date.now() - startTime) / 1000);
+}
+
+function addLog(msg) {
+  state.logId++;
+  state.logs.unshift({ id: state.logId, uptimeSec: uptimeSec(), message: msg });
+  if (state.logs.length > 10) state.logs.pop();
+}
+
+function escapeHtml(text) {
+  return String(text).replace(/[&<>"']/g, ch => ({
+    "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;"
+  }[ch]));
+}
+
+function isEnvironmentDark(reading) {
+  const effective = state.ldrInvert ? (4095 - reading) : reading;
+  if (state.autoLightsOn) return effective < (state.darkThreshold + state.hysteresis);
+  return effective < state.darkThreshold;
+}
+
+function getLightPercent(reading) {
+  const effective = state.ldrInvert ? (4095 - reading) : reading;
+  return Math.max(0, Math.min(100, Math.round((effective / 4095) * 100)));
+}
+
+function formatSec(sec) {
+  if (sec <= 0) return "";
+  const m = Math.floor(sec / 60);
+  const s = sec % 60;
+  return m > 0 ? `${m}m ${s}s` : `${s}s`;
+}
+
+function buildStatus() {
+  const now = Date.now();
+  return {
+    uptimeSec: uptimeSec(),
+    ip: "127.0.0.1 (simulated)",
+    rssi: -48,
+    relayMode: state.relayMode,
+    autoMode: state.autoMode,
+    ldrRaw: state.ldrRaw,
+    ldrPercent: getLightPercent(state.ldrRaw),
+    isDark: isEnvironmentDark(state.ldrRaw),
+    darkThreshold: state.darkThreshold,
+    hysteresis: state.hysteresis,
+    ldrInvert: state.ldrInvert,
+    lights: state.lights.map(l => ({
+      id: l.id,
+      name: l.name,
+      pin: l.pin,
+      on: l.on,
+      brightness: l.brightness,
+      timerRemainingSec: l.timerEndMs > now ? Math.ceil((l.timerEndMs - now) / 1000) : 0
+    })),
+    logs: state.logs
+  };
+}
+
+function evaluateAuto() {
+  if (!state.autoMode) return;
+  const darkNow = isEnvironmentDark(state.ldrRaw);
+  if (darkNow !== state.autoLightsOn || state.lights[0].on !== darkNow || state.lights[1].on !== darkNow) {
+    state.autoLightsOn = darkNow;
+    state.lights.forEach(l => { l.on = darkNow; });
+    addLog(`AUTO mode: room is ${darkNow ? "DARK -> lights ON" : "BRIGHT -> lights OFF"} (LDR=${state.ldrRaw})`);
+  }
+}
+
+function onSimLdrChange(val) {
+  state.ldrRaw = Number(val);
+  document.getElementById("simLdrVal").textContent = `ADC: ${state.ldrRaw}`;
+  evaluateAuto();
+  render();
+}
+
+function setLdrPreset(val) {
+  document.getElementById("simLdr").value = val;
+  onSimLdrChange(val);
+}
+
+function toggleLight(id) {
+  const l = state.lights.find(x => x.id === id);
+  l.on = !l.on;
+  l.timerEndMs = 0;
+  state.autoMode = false;
+  addLog(`${l.name} turned ${l.on ? "ON" : "OFF"} (manual)`);
+  render();
+}
+
+function setBrightness(id, val) {
+  const l = state.lights.find(x => x.id === id);
+  l.brightness = Number(val);
+  const lbl = document.getElementById(`brLbl-${id}`);
+  if (lbl) lbl.textContent = val + "%";
+  updateBulbGlow(l);
+}
+
+function commitBrightness(id, val) {
+  const l = state.lights.find(x => x.id === id);
+  l.brightness = Math.max(5, Math.min(100, Number(val)));
+  addLog(`${l.name} brightness set to ${l.brightness}%`);
+  render();
+}
+
+function setTimer(id, seconds) {
+  const l = state.lights.find(x => x.id === id);
+  if (seconds <= 0) {
+    l.timerEndMs = 0;
+    addLog(`${l.name} timer cleared`);
+  } else {
+    l.on = true;
+    state.autoMode = false;
+    l.timerEndMs = Date.now() + seconds * 1000;
+    addLog(`${l.name} auto-off timer set for ${seconds >= 60 ? (seconds / 60) + " min" : seconds + " sec"}`);
+  }
+  render();
+}
+
+function toggleAuto() {
+  state.autoMode = !state.autoMode;
+  if (state.autoMode) {
+    const darkNow = isEnvironmentDark(state.ldrRaw);
+    state.autoLightsOn = darkNow;
+    state.lights.forEach(l => { l.on = darkNow; l.timerEndMs = 0; });
+    addLog(`AUTO (LDR) mode enabled -> lights ${darkNow ? "ON (dark)" : "OFF (bright)"}`);
+  } else {
+    addLog("AUTO (LDR) mode disabled");
+  }
+  render();
+}
+
+function setAll(on) {
+  state.autoMode = false;
+  state.lights.forEach(l => { l.on = on; l.timerEndMs = 0; });
+  addLog(`All lights turned ${on ? "ON" : "OFF"}`);
+  render();
+}
+
+function saveConfig() {
+  state.darkThreshold = Math.max(0, Math.min(4095, Number(document.getElementById("thrInput").value) || 0));
+  state.hysteresis = Math.max(0, Math.min(1000, Number(document.getElementById("hysInput").value) || 0));
+  state.ldrInvert = document.getElementById("invInput").checked;
+  addLog(`Config updated: thr=${state.darkThreshold}, hys=${state.hysteresis}, inv=${state.ldrInvert ? 1 : 0}`);
+  evaluateAuto();
+  render();
+}
+
+function updateBulbGlow(l) {
+  const bulb = document.getElementById(`bulb-${l.id}`);
+  if (!bulb) return;
+  if (l.on) {
+    const alpha = Math.max(0.25, l.brightness / 100);
+    bulb.style.background = `rgba(253, 224, 71, ${alpha})`;
+    bulb.style.boxShadow = `0 0 ${Math.round(28 * alpha)}px rgba(253, 224, 71, ${alpha})`;
+  } else {
+    bulb.style.background = "#334155";
+    bulb.style.boxShadow = "none";
+  }
+}
+
+function render() {
+  const d = buildStatus();
+  const grid = document.getElementById("lightsGrid");
+  if (grid.children.length !== d.lights.length) {
+    grid.innerHTML = d.lights.map(l => `
+      <div class="card" id="card-${l.id}">
+        <div class="card-head">
+          <div>
+            <div class="room-name">${l.name}</div>
+            <span class="pin-tag">GPIO ${l.pin} &bull; PWM LED</span>
+          </div>
+          <div class="bulb" id="bulb-${l.id}">&#128161;</div>
+        </div>
+        <button class="btn btn-block" id="btn-${l.id}" onclick="toggleLight(${l.id})"></button>
+        <div class="control-row">
+          <label><span>Brightness</span><span id="brLbl-${l.id}">${l.brightness}%</span></label>
+          <input type="range" id="br-${l.id}" min="5" max="100" value="${l.brightness}"
+            oninput="setBrightness(${l.id}, this.value)"
+            onchange="commitBrightness(${l.id}, this.value)">
+        </div>
+        <div class="timer-row">
+          <button class="btn btn-sm" onclick="setTimer(${l.id}, 10)">10s Demo</button>
+          <button class="btn btn-sm" onclick="setTimer(${l.id}, 60)">1m Off</button>
+          <button class="btn btn-sm" onclick="setTimer(${l.id}, 300)">5m Off</button>
+          <button class="btn btn-sm" onclick="setTimer(${l.id}, 0)">Clear</button>
+        </div>
+        <div class="timer-badge" id="tmr-${l.id}"></div>
+      </div>
+    `).join("");
+  }
+
+  d.lights.forEach(l => {
+    const card = document.getElementById(`card-${l.id}`);
+    const btn = document.getElementById(`btn-${l.id}`);
+    const tmr = document.getElementById(`tmr-${l.id}`);
+    card.classList.toggle("lit", l.on);
+    btn.className = "btn btn-block " + (l.on ? "btn-on" : "");
+    btn.textContent = l.on ? "Turn OFF (Currently ON)" : "Turn ON (Currently OFF)";
+    updateBulbGlow(l);
+    const br = document.getElementById(`br-${l.id}`);
+    if (br && document.activeElement !== br) {
+      br.value = l.brightness;
+      document.getElementById(`brLbl-${l.id}`).textContent = l.brightness + "%";
+    }
+    tmr.textContent = l.timerRemainingSec > 0 ? `Auto-off in ${formatSec(l.timerRemainingSec)}` : "";
+  });
+
+  document.getElementById("ldrRaw").textContent = d.ldrRaw;
+  document.getElementById("ldrPct").textContent = d.ldrPercent + "%";
+  document.getElementById("ldrFill").style.width = d.ldrPercent + "%";
+  document.getElementById("envState").textContent = d.isDark ? "DARK" : "BRIGHT";
+  document.getElementById("uptimeTag").textContent = `Uptime: ${d.uptimeSec}s`;
+
+  const autoBtn = document.getElementById("autoBtn");
+  autoBtn.className = "btn " + (d.autoMode ? "btn-amber" : "");
+  autoBtn.textContent = "Auto (LDR): " + (d.autoMode ? "ON" : "OFF");
+  document.getElementById("autoDesc").textContent = d.autoMode
+    ? `Automatic control active (threshold: ${d.darkThreshold}, hysteresis: ±${d.hysteresis})`
+    : "Manual control active";
+
+  document.getElementById("logList").innerHTML = d.logs.length
+    ? d.logs.map(e => `<li><span class="log-time">+${e.uptimeSec}s</span><span>${escapeHtml(e.message)}</span></li>`).join("")
+    : "<li>No events yet.</li>";
+
+  document.getElementById("apiPreview").textContent = JSON.stringify(d, null, 2);
+}
+
+addLog("Virtual ESP32 simulator initialized");
+render();
+
+setInterval(() => {
+  const now = Date.now();
+  state.lights.forEach(l => {
+    if (l.timerEndMs > 0 && now >= l.timerEndMs) {
+      l.timerEndMs = 0;
+      l.on = false;
+      addLog(`${l.name} turned OFF (timer expired)`);
+    }
+  });
+  render();
+}, 1000);
+</script>
+</body>
+</html>
